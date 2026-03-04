@@ -50,6 +50,7 @@ public record ScoreCard(ImmutableDictionary<YahtzeeBox, int?> Boxes, int Yahtzee
         }
         .Sum(box => Boxes[box] ?? 0);
 
+    // Standardregel: 35 bonus om övre sektionen når minst 63.
     public int UpperBonus => UpperSectionTotal >= 63 ? 35 : 0;
 
     public int LowerSectionTotal =>
@@ -60,6 +61,7 @@ public record ScoreCard(ImmutableDictionary<YahtzeeBox, int?> Boxes, int Yahtzee
         }
         .Sum(box => Boxes[box] ?? 0);
 
+    // Totalen inkluderar både övre bonus och extra Yahtzee-bonus.
     public int TotalScore => UpperSectionTotal + UpperBonus + LowerSectionTotal + YahtzeeBonus;
 
     public override string ToString() =>
@@ -91,6 +93,7 @@ public static class YahtzeeScoreCardExtensions
         YahzeeCup roll,
         ImmutableList<YahzeeCup> rankedCombinations)
     {
+        // En rad per boxtyp, sorterad på högst poäng först.
         var alternatives = rankedCombinations
             .Select(combo => new YahtzeeAlternative(combo.ToBox(), combo.Score, combo))
             .GroupBy(alt => alt.Box)
@@ -109,6 +112,7 @@ public static class YahtzeeScoreCardExtensions
 
         var updatedBoxes = scoreCard.Boxes.SetItem(bestAvailable.Box, bestAvailable.Score);
 
+        // Extra Yahtzee ger bonus bara om första Yahtzee redan gav 50.
         var hasFirstYahtzee = scoreCard.Boxes[YahtzeeBox.Yahtzee] == 50;
         var rolledYahtzee = roll.dice.GroupBy(die => die.Pip).Any(group => group.Count() == 5);
         var yahtzeeBonusAwarded = hasFirstYahtzee && rolledYahtzee;
@@ -167,6 +171,7 @@ public static class YahtzeeScoreCardExtensions
 
     static bool HasStraight(ImmutableHashSet<DiePip> pips, int length)
     {
+        // Vi kontrollerar mot fasta mönster för small/large straight.
         var straightPatterns = length switch
         {
             4 => new[]

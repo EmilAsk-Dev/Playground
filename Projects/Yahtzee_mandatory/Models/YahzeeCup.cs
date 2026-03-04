@@ -70,6 +70,7 @@ public record YahzeeCup : CupOfDice
 
         bool isYahtzee = dicePipGroups.Any(g => g.Count() == 5);
 
+        // Chance är alltid giltig och fungerar som fallback-alternativ.
         var ranked = new List<YahzeeCup>
         {
             new Chance { dice = this.dice }
@@ -88,6 +89,7 @@ public record YahzeeCup : CupOfDice
         if (isTwos) ranked.Add(new Twos { dice = this.dice });
         if (isOnes) ranked.Add(new Ones { dice = this.dice });
 
+        // Sortera högst poäng först enligt VG-kravet.
         return ranked
             .OrderByDescending(combo => combo.Score)
             .ThenBy(combo => combo.GetType().Name)

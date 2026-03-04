@@ -19,10 +19,16 @@ public static class YahzeeGame
 
     public static void RunSimulation()
     {
-        ImmutableList<Player> players = ImmutableList.Create(
-            new Player("Alice", new YahzeeCup()),
-            new Player("Bob", new YahzeeCup()),
-            new Player("Diana", new YahzeeCup()));
+        Console.Write("Antal spelare (tomt/ogiltigt = 3): ");
+        var playerCountInput = Console.ReadLine();
+        var playerCount = int.TryParse(playerCountInput, out var parsedCount) && parsedCount > 0
+            ? parsedCount
+            : 3;
+
+        // Skapa spelare dynamiskt: Player1, Player2, ...
+        ImmutableList<Player> players = Enumerable.Range(1, playerCount)
+            .Select(i => new Player($"Player{i}", new YahzeeCup()))
+            .ToImmutableList();
 
         Console.WriteLine("YAHTZEE SIMULATION");
         Console.WriteLine("==================");
@@ -31,6 +37,7 @@ public static class YahzeeGame
             .Select(player => new PlayerState(player, ScoreCard.Create(), ImmutableList<TurnResult>.Empty))
             .ToImmutableList();
 
+        // 13 rundor motsvarar ett helt Yahtzee-parti.
         var finalState = Enumerable.Range(1, 13)
             .Aggregate(initialState, (state, round) =>
                 state
@@ -43,8 +50,11 @@ public static class YahzeeGame
 
     static PlayerState PlayTurn(PlayerState playerState, int round)
     {
+        // Första kastet: alla 5 tärningar rullas.
         var firstRoll = playerState.Player.YahzeeCup.ShakeAndRoll();
+        // Andra kastet: behåll slumpmässigt antal tärningar och rulla resten.
         var secondRoll = firstRoll.ReRollKeeping(Random.Shared.Next(1, 6));
+        // Ibland stannar vi efter andra kastet, annars kör vi ett tredje.
         var shouldRollThird = Random.Shared.NextDouble() < 0.8;
         var thirdRollOrSecond = secondRoll.Alt(
             cup => shouldRollThird ? cup.ReRollKeeping(Random.Shared.Next(1, 6)) : null,
@@ -54,6 +64,7 @@ public static class YahzeeGame
             ? ImmutableList.Create(firstRoll, secondRoll, thirdRollOrSecond)
             : ImmutableList.Create(firstRoll, secondRoll);
 
+        // Hämta alternativ och fyll bästa lediga ruta på scorecard.
         var selection = thirdRollOrSecond
             .Map(
                 ((Func<YahzeeCup, ImmutableList<YahzeeCup>>)(roll => roll.GetYahtzeeCombinationsDescending()))
@@ -68,6 +79,7 @@ public static class YahzeeGame
             selection.Score,
             selection.YahtzeeBonusAwarded);
 
+        // Returnera ny immutable spelarstatus med uppdaterat scorecard och turhistorik.
         return playerState with
         {
             ScoreCard = selection.UpdatedScoreCard,
@@ -87,17 +99,24 @@ public static class YahzeeGame
             {
                 var rollHistoryText = string.Join(" -> ", entry.Turn.RollHistory.Select(FormatDice));
                 var rankedText = string.Join(", ", entry.Turn.RankedAlternatives.Select(alt => $"{alt.Box}({alt.Score})"));
+                var bestAlternative = entry.Turn.RankedAlternatives.FirstOrDefault();
                 var bonusText = entry.Turn.YahtzeeBonusAwarded ? " + YahtzeeBonus(100)" : string.Empty;
 
                 Console.WriteLine($"{entry.Name}: {rollHistoryText}");
+                Console.WriteLine($"  Slutkast: {FormatDice(entry.Turn.FinalRoll)}");
+                Console.WriteLine(
+                    bestAlternative is null
+                        ? "  Bästa möjliga: -"
+                        : $"  Bästa möjliga: {bestAlternative.Box} ({bestAlternative.Score})");
                 Console.WriteLine($"  Ranked alternatives: {rankedText}");
-                Console.WriteLine($"  Selected box: {entry.Turn.SelectedBox} = {entry.Turn.ScoreInSelectedBox}{bonusText}");
+                Console.WriteLine($"  Vald ruta: {entry.Turn.SelectedBox} = {entry.Turn.ScoreInSelectedBox}{bonusText}");
             });
 
         var roundScores = roundState
             .Select(state =>
             {
                 var turn = state.Turns.Last();
+                // Rundpoäng inkluderar eventuell Yahtzee-bonus för just denna runda.
                 var roundPoints = turn.ScoreInSelectedBox + (turn.YahtzeeBonusAwarded ? 100 : 0);
                 return (state.Player.Name, RoundPoints: roundPoints);
             })
@@ -124,6 +143,7 @@ public static class YahzeeGame
             Console.WriteLine(state.ScoreCard);
         });
 
+        // Hanterar även oavgjort i totalen.
         var highestScore = finalState.Max(state => state.ScoreCard.TotalScore);
         var winners = finalState
             .Where(state => state.ScoreCard.TotalScore == highestScore)
